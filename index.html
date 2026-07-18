@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Jangir IT Solution - Smart Portal</title>
+    <!-- Chart.js and SheetJS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f4f6f9; color: #333; min-height: 100vh; display: flex; flex-direction: column; }
+        .hidden { display: none !important; }
+        
+        /* Layout Header */
+        header { background-color: #0056b3; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        header h1 { font-size: 20px; font-weight: 600; }
+        .user-info { display: flex; align-items: center; gap: 15px; font-size: 14px; }
+        .btn-logout { background: #dc3545; color: white; border: none; padding: 5px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+
+        /* Auth Screen */
+        .auth-container { max-width: 400px; margin: 80px auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .auth-header { text-align: center; margin-bottom: 25px; color: #0056b3; border-bottom: 2px solid #f4f6f9; padding-bottom: 10px; }
+        
+        label { font-weight: bold; display: block; margin-top: 12px; font-size: 13px; color: #495057; }
+        input, select, textarea { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ced4da; border-radius: 5px; font-size: 14px; }
+        .btn-primary { background: #0056b3; color: white; border: none; padding: 12px; border-radius: 5px; width: 100%; font-weight: bold; margin-top: 20px; cursor: pointer; }
+        .btn-primary:hover { background: #004494; }
+
+        /* Attendance Action Grid Buttons */
+        .attendance-grid { display: flex; gap: 15px; margin-bottom: 20px; }
+        .btn-action { flex: 1; padding: 12px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .btn-checkin { background-color: #28a745; }
+        .btn-checkin:hover { background-color: #218838; }
+        .btn-checkout { background-color: #dc3545; }
+        .btn-checkout:hover { background-color: #c82333; }
+        .btn-action:disabled { background-color: #cccccc !important; cursor: not-allowed; }
+
+        /* Employee Form Screen */
+        .emp-container { max-width: 700px; margin: 30px auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .welcome-box { background-color: #e7f1ff; color: #0056b3; padding: 12px; border-radius: 6px; font-weight: bold; margin-bottom: 20px; text-align: center; font-size: 16px; border-left: 5px solid #0056b3; }
+        .lock-overlay-panel { background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 15px; border-radius: 6px; font-weight: bold; margin-bottom: 15px; font-size: 14px; text-align: center; }
+
+        /* Admin & Charts Styles */
+        .admin-container { display: flex; flex-direction: column; padding: 20px; gap: 20px; }
+        .admin-grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); flex: 1; min-width: 300px; }
+        .chart-card { flex: 1.5; min-width: 350px; height: 320px; }
+        .filter-bar { display: flex; gap: 15px; align-items: flex-end; margin-bottom: 10px; }
+        .btn-success { background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 5px; font-weight: bold; cursor: pointer; height: 41px; }
+
+        /* Camera Box & Tables */
+        .camera-box { border: 2px dashed #ccc; padding: 10px; border-radius: 6px; text-align: center; margin-top: 10px; background: #fafafa; }
+        #webcamVideo { width: 100%; max-width: 240px; height: 180px; background: #000; border-radius: 4px; display: inline-block; object-fit: cover; }
+        .selfie-preview { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid #ccc; }
+
+        .table-wrapper { overflow-x: auto; max-height: 500px; margin-top: 15px; border: 1px solid #dee2e6; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        thead { background: #f8f9fa; position: sticky; top: 0; z-index: 5; }
+        th, td { padding: 12px; border-bottom: 1px solid #dee2e6; white-space: nowrap; }
+        
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; }
+        .badge-in { background-color: #17a2b8; }
+        .badge-out { background-color: #6c757d; }
+        .badge-call { background-color: #ffc107; color: #212529; }
+        
+        /* Modals */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; padding: 25px; border-radius: 8px; width: 450px; max-width: 90%; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+<header id="mainHeader" class="hidden">
+    <h1>Jangir IT Solution Portal</h1>
+    <div class="user-info">
+        <span id="welcomeUser">Welcome</span>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+</header>
+
+<!-- LOGIN SCREEN -->
+<div id="authScreen" class="auth-container">
+    <div class="auth-header"><h2>Portal Login</h2></div>
+    <form id="authForm">
+        <label>Username</label>
+        <input type="text" id="authUsername" required placeholder="Enter Username">
+        <label>Password (DOB)</label>
+        <input type="password" id="authPassword" required placeholder="••••••••">
+        <label>Role</label>
+        <select id="authRole">
+            <option value="employee">Employee Panel</option>
+            <option value="admin">Admin Panel (Mera Access)</option>
+        </select>
+        <button type="submit" class="btn-primary">Login to Portal</button>
+    </form>
+</div>
+
+<!-- EMPLOYEE ACTION PORTAL -->
+<div id="employeeScreen" class="emp-container hidden">
+    <div id="greetingBox" class="welcome-box hidden"></div>
+    
+    <!-- Attendance Grid Buttons Area -->
+    <div class="attendance-grid">
+        <button id="btnCheckIn" class="btn-action btn-checkin" onclick="openCheckInModal()">☀️ Check-In (In Time)</button>
+        <button id="btnCheckOut" class="btn-action btn-checkout" onclick="triggerCheckOut()">🌙 Check-Out (Out Time)</button>
+    </div>
+
+    <!-- Closed/Locked Overlay Screen Prompt -->
+    <div id="lockOverlay" class="lock-overlay-panel">
+        🔒 Portal Locked! Pehle upar diye gaye "Check-In" button par click karke aaj ki attendance lagayein tabhi customer entries open hongi.
+    </div>
+
+    <!-- UNLOCKED FORM CONTENT -->
+    <div id="unlockedFormSection" class="hidden">
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 25px;">
+            <div style="flex: 1; min-width: 280px;">
+                <h3 style="color: #0056b3; margin-bottom: 15px; border-bottom: 2px solid #f4f6f9; padding-bottom: 5px;">Add Customer Call Log</h3>
+                <form id="empCallForm">
+                    <label>Client Name</label>
+                    <input type="text" id="empClientName" required placeholder="Enter Client Name">
+                    <label>Business Name</label>
+                    <input type="text" id="empBusinessName" required placeholder="e.g., Jangir Hardware">
+                    <label>Address / Location</label>
+                    <input type="text" id="empAddress" required placeholder="e.g., Fatehpur Town">
+                    <label>Phone Number</label>
+                    <input type="text" id="empCustPhone" required placeholder="10 Digit Mobile No.">
+                    <label>Follow-up Date (Optional)</label>
+                    <input type="date" id="empFollowUpDate">
+                    <label>Remarks / Call Conversation Details</label>
+                    <textarea id="empRemarks" rows="3" required placeholder="Client se kya deal ya baatein hui..."></textarea>
+                    <button type="submit" class="btn-primary" style="margin-top: 15px;">Submit Call Record</button>
+                </form>
+            </div>
+            
+            <!-- Live Individual Progress Tracking Chart -->
+            <div style="flex: 0.8; min-width: 240px; background: #fafafa; border: 1px solid #e3e6f0; padding: 15px; border-radius: 8px;">
+                <h4 style="text-align: center; color: #333; margin-bottom: 10px;">Your Today's Calls Performance</h4>
+                <div style="height: 220px; position: relative;">
+                    <canvas id="empSingleChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CHECK-IN / VILLAGE VERIFICATION MODAL -->
+<div id="checkInModal" class="modal hidden">
+    <div class="modal-content" style="width: 480px;">
+        <h3 style="color: #28a745; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px;">Secure Field Attendance Verifier</h3>
+        
+        <label>Apne Assigned Village / Area ka Naam Likhein</label>
+        <input type="text" id="verifyVillageInput" placeholder="e.g., Fatehpur, Mandawa, Sikar, etc.">
+        <p style="font-size: 11px; color: #666; margin-top: 2px;">*Tip: Apne profile me assigned authorized area hi dalein.</p>
+
+        <!-- Live Web Camera Box Setup -->
+        <div class="camera-box">
+            <label style="margin-top: 0; margin-bottom: 5px;">Capture Live Attendance Selfie</label>
+            <video id="webcamVideo" autoplay playsinline></video>
+            <canvas id="photoCanvas" class="hidden" width="320" height="240"></canvas>
+            <div style="margin-top: 8px;">
+                <button type="button" class="btn-edit" style="padding: 6px 12px; background: #0056b3; color: white;" onclick="captureSelfieImage()">Click Photo 📸</button>
+            </div>
+            <div id="photoStatus" style="font-size:12px; font-weight:bold; color:#28a745; margin-top:5px;">Selfie status: Missing</div>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn-success" style="flex:1; height:38px;" onclick="validateAndPerformCheckIn()">Verify & Check-In</button>
+            <button class="btn-logout" style="flex:1; background-color:#6c757d;" onclick="closeCheckInModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- MASTER ADMIN DASHBOARD -->
+<div id="adminScreen" class="admin-container hidden">
+    <div class="admin-grid">
+        <div class="card chart-card">
+            <h3 style="margin-bottom: 10px;">Today's Productive Calls Graph (Admin view)</h3>
+            <canvas id="progressChart"></canvas>
+        </div>
+        <div class="card">
+            <h3 style="color: #0056b3; margin-bottom: 10px;">Add New Freelancer / Employee</h3>
+            <form id="addEmpForm">
+                <label>Full Name</label>
+                <input type="text" id="newEmpName" required placeholder="e.g., Amit Sharma">
+                <label>Set Username</label>
+                <input type="text" id="newEmpUsername" required placeholder="e.g., amit123">
+                <label>Set Password (DOB)</label>
+                <input type="text" id="newEmpDOB" required placeholder="e.g., 15-08-2002">
+                <label>Assigned Work Area / Village Name</label>
+                <input type="text" id="newEmpVillage" required placeholder="e.g., Fatehpur">
+                <button type="submit" class="btn-primary" style="margin-top: 12px; padding: 8px;">Add Employee</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Live Records Table -->
+    <div class="card">
+        <h3>Live Activity Logs (Realtime Summary)</h3>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Employee</th>
+                        <th>Activity</th>
+                        <th>Selfie</th>
+                        <th>Client Name</th>
+                        <th>Business Name</th>
+                        <th>Address</th>
+                        <th>Phone Number</th>
+                        <th>Remarks / Updates</th>
+                        <th>Follow-up Details</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="adminTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- EDIT DETAILS MODAL -->
+<div id="editModal" class="modal hidden">
+    <div class="modal-content">
+        <h3 style="color: #0056b3; margin-bottom: 15px;">Update Follow-up / Edit Entry</h3>
+        <input type="hidden" id="editLogIndex">
+        <label>Edit Remarks / Call Updates</label>
+        <textarea id="editRemarks" rows="3" required></textarea>
+        <label>Update Follow-up Details (Status/Next Steps)</label>
+        <input type="text" id="editFollowUpDetails">
+        <label>Change Follow-up Date</label>
+        <input type="date" id="editFollowUpDate">
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn-success" style="flex:1; height:38px;" onclick="saveLogEdits()">Save Updates</button>
+            <button class="btn-logout" style="flex:1; background-color:#6c757d;" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let loggedInUser = null;
+    let mainAdminChart = null;
+    let empSingleChart = null;
+    let streamRef = null;
+    let capturedSelfieBase64 = null;
+
+    let users = JSON.parse(localStorage.getItem('j_users')) || [];
+    let masterLogs = JSON.parse(localStorage.getItem('j_master_logs')) || [];
+
+    const ADMIN_USERNAME = "admin"; 
+    const ADMIN_PASSWORD = "ad@123"; 
+
+    // Sync Master Admin Configuration
+    users = users.filter(u => u.username !== ADMIN_USERNAME); 
+    users.push({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD, name: 'Pawan Kumar (Admin)', role: 'admin', village: 'ALL' });
+    localStorage.setItem('j_users', JSON.stringify(users));
+
+    // Auth Submission Logic
+    document.getElementById('authForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const userVal = document.getElementById('authUsername').value.trim().toLowerCase();
+        const passVal = document.getElementById('authPassword').value;
+        const roleVal = document.getElementById('authRole').value;
+
+        const foundUser = users.find(u => u.username === userVal && u.password === passVal && u.role === roleVal);
+        if (!foundUser) return alert("Galat Username, Password ya Role select kiya hai!");
+        
+        loggedInUser = foundUser;
+        launchPortal();
+    });
+
+    function launchPortal() {
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('mainHeader').classList.remove('hidden');
+        document.getElementById('welcomeUser').innerText = `${loggedInUser.name}`;
+
+        if (loggedInUser.role === 'admin') {
+            document.getElementById('adminScreen').classList.remove('hidden');
+            renderAdminDashboard();
+        } else {
+            document.getElementById('employeeScreen').classList.remove('hidden');
+            evaluateEmployeeDashboardState();
+        }
+    }
+
+    // Evaluate state of Employee UI Locks & Shifts
+    function evaluateEmployeeDashboardState() {
+        const todayStr = new Date().toLocaleDateString();
+        
+        const checkedInToday = masterLogs.some(log => log.Username === loggedInUser.username && log.Activity === 'Check-In' && log.DateOnly === todayStr);
+        const checkedOutToday = masterLogs.some(log => log.Username === loggedInUser.username && log.Activity === 'Check-Out' && log.DateOnly === todayStr);
+
+        const greetBox = document.getElementById('greetingBox');
+        const lockOverlay = document.getElementById('lockOverlay');
+        const unlockedSection = document.getElementById('unlockedFormSection');
+
+        // Button states configuration
+        document.getElementById('btnCheckIn').disabled = checkedInToday;
+        document.getElementById('btnCheckOut').disabled = (!checkedInToday || checkedOutToday);
+
+        if (checkedInToday && !checkedOutToday) {
+            // Dashboard Active State
+            const hour = new Date().getHours();
+            let wish = "Good Morning";
+            if(hour >= 12 && hour < 17) wish = "Good Afternoon";
+            if(hour >= 17) wish = "Good Evening";
+
+            greetBox.innerText = `☀️ ${wish}, ${loggedInUser.name}! Aapka attendance checked-in hai. Portal unlocked.`;
+            greetBox.classList.remove('hidden');
+            lockOverlay.classList.add('hidden');
+            unlockedSection.classList.remove('hidden');
+            renderIndividualEmployeeChart();
+        } else if (checkedOutToday) {
+            // Day Ended State
+            greetBox.innerText = `🌙 Thank you, ${loggedInUser.name}! Aapka aaj ka shift successfully Closed ho chuka h.`;
+            greetBox.classList.remove('hidden');
+            lockOverlay.innerHTML = "🛑 Shift Completed! Aapne aaj ka check-out kar diya hai, ab entries agle working day par hi hongi.";
+            lockOverlay.classList.remove('hidden');
+            unlockedSection.classList.add('hidden');
+        } else {
+            // Locked Initial State
+            greetBox.classList.add('hidden');
+            lockOverlay.classList.remove('hidden');
+            unlockedSection.classList.add('hidden');
+        }
+    }
+
+    // Modal Webcam Camera Streams Engine
+    function openCheckInModal() {
+        document.getElementById('checkInModal').classList.remove('hidden');
+        capturedSelfieBase64 = null;
+        document.getElementById('photoStatus').innerText = "Selfie status: Missing";
+        document.getElementById('photoStatus').style.color = "#dc3545";
+
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+            .then(stream => {
+                streamRef = stream;
+                document.getElementById('webcamVideo').srcObject = stream;
+            })
+            .catch(err => {
+                console.log("Camera access blocked: ", err);
+                alert("Selfie ke liye camera permission allow karein bhai!");
+            });
+    }
+
+    function captureSelfieImage() {
+        const video = document.getElementById('webcamVideo');
+        const canvas = document.getElementById('photoCanvas');
+        if(!streamRef) return alert("Camera feed abhi active nahi hai!");
+
+        const context = canvas.getContext('2d');
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        capturedSelfieBase64 = canvas.toDataURL('image/jpeg');
+        
+        document.getElementById('photoStatus').innerText = "Photo Captured successfully! 📸";
+        document.getElementById('photoStatus').style.color = "#28a745";
+    }
+
+    function closeCheckInModal() {
+        if(streamRef) {
+            streamRef.getTracks().forEach(track => track.stop());
+        }
+        document.getElementById('checkInModal').classList.add('hidden');
+    }
+
+    // Village Code Matches & Check-In Performance
+    function validateAndPerformCheckIn() {
+        const enteredVillage = document.getElementById('verifyVillageInput').value.trim().toLowerCase();
+        const correctVillage = loggedInUser.village.trim().toLowerCase();
+
+        if (!enteredVillage) return alert("Pehle village/area ka naam enter karein!");
+        if (enteredVillage !== correctVillage) {
+            return alert(`🚫 Location Match Failed! Aap sirf apne assigned area [${loggedInUser.village}] se hi work start kar sakte hain.`);
+        }
+
+        if (!capturedSelfieBase64) {
+            return alert("⚠️ Attendance ke liye Live Selfie image click karna mandatory hai!");
+        }
+
+        // Perform Check-In Log Construction
+        const today = new Date();
+        const log = {
+            Timestamp: today.toLocaleString(),
+            DateOnly: today.toLocaleDateString(),
+            Username: loggedInUser.username,
+            EmployeeName: loggedInUser.name,
+            Activity: 'Check-In',
+            Selfie: capturedSelfieBase64,
+            ClientName: "-", BusinessName: "-", Address: enteredVillage.toUpperCase(), PhoneNumber: "-", FollowUpDate: "-", Remarks: "System shift checked-in automatically verified via area matching", FollowUpDetails: "-"
+        };
+
+        masterLogs.push(log);
+        localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        
+        // Instant Alert Prompt Popup
+        alert(`🎉 Good Morning ${loggedInUser.name}!\nYour Area [${loggedInUser.village.toUpperCase()}] & Selfie verified successfully. Have a great productive day!`);
+        
+        closeCheckInModal();
+        evaluateEmployeeDashboardState();
+    }
+
+    function triggerCheckOut() {
+        if(!confirm("Kya aap sach me aaj ka work complete karke Check-Out karna chahte hain?")) return;
+        
+        const today = new Date();
+        const log = {
+            Timestamp: today.toLocaleString(),
+            DateOnly: today.toLocaleDateString(),
+            Username: loggedInUser.username,
+            EmployeeName: loggedInUser.name,
+            Activity: 'Check-Out',
+            Selfie: "-", ClientName: "-", BusinessName: "-", Address: "-", PhoneNumber: "-", FollowUpDate: "-", Remarks: "Shift Closed by Freelancer", FollowUpDetails: "-"
+        };
+
+        masterLogs.push(log);
+        localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        alert("🌙 Shift Closed Successfully! Good Job today.");
+        evaluateEmployeeDashboardState();
+    }
+
+    // Submit Customer Call Logs
+    document.getElementById('empCallForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const today = new Date();
+
+        const log = {
+            Timestamp: today.toLocaleString(),
+            DateOnly: today.toLocaleDateString(),
+            Username: loggedInUser.username,
+            EmployeeName: loggedInUser.name,
+            Activity: 'Call Log',
+            Selfie: "-",
+            ClientName: document.getElementById('empClientName').value.trim(),
+            BusinessName: document.getElementById('empBusinessName').value.trim(),
+            Address: document.getElementById('empAddress').value.trim(),
+            PhoneNumber: document.getElementById('empCustPhone').value.trim(),
+            FollowUpDate: document.getElementById('empFollowUpDate').value || "-",
+            Remarks: document.getElementById('empRemarks').value.trim(),
+            FollowUpDetails: "-"
+        };
+
+        masterLogs.push(log);
+        localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        alert("Customer log successfully saved!");
+        
+        document.getElementById('empCallForm').reset();
+        renderIndividualEmployeeChart();
+    });
+
+    // Employee Individual Personal Productivity Graph Charts Engine
+    function renderIndividualEmployeeChart() {
+        const ctx = document.getElementById('empSingleChart').getContext('2d');
+        const todayStr = new Date().toLocaleDateString();
+        
+        const totalCallsToday = masterLogs.filter(l => l.Username === loggedInUser.username && l.Activity === 'Call Log' && l.DateOnly === todayStr).length;
+
+        if(empSingleChart) empSingleChart.destroy();
+        empSingleChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Today\'s Productive Calls'],
+                datasets: [{
+                    label: 'Logs Completed',
+                    data: [totalCallsToday],
+                    backgroundColor: '#28a745',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    // Admin Panel Logic & Data Display Management
+    function renderAdminDashboard() {
+        const tbody = document.getElementById('adminTableBody');
+        tbody.innerHTML = "";
+
+        for (let i = masterLogs.length - 1; i >= 0; i--) {
+            const item = masterLogs[i];
+            let bClass = "badge-call";
+            if (item.Activity === "Check-In") bClass = "badge-in";
+            if (item.Activity === "Check-Out") bClass = "badge-out";
+
+            let selfieImgTag = "-";
+            if(item.Selfie && item.Selfie !== "-") {
+                selfieImgTag = `<img src="${item.Selfie}" class="selfie-preview" alt="Selfie">`;
+            }
+
+            tbody.innerHTML += `<tr>
+                <td>${item.Timestamp}</td>
+                <td><strong>${item.EmployeeName}</strong></td>
+                <td><span class="badge ${bClass}">${item.Activity}</span></td>
+                <td>${selfieImgTag}</td>
+                <td>${item.ClientName}</td>
+                <td>${item.BusinessName}</td>
+                <td>${item.Address}</td>
+                <td>${item.PhoneNumber}</td>
+                <td>${item.Remarks}</td>
+                <td style="color:#28a745; font-weight:bold;">${item.FollowUpDate} <br><small style="color:#555;">${item.FollowUpDetails}</small></td>
+                <td><button class="btn-edit" onclick="openEditModal(${i})">Edit/Follow-up</button></td>
+            </tr>`;
+        }
+        renderAdminProgressGraph();
+    }
+
+    function renderAdminProgressGraph() {
+        const ctx = document.getElementById('progressChart').getContext('2d');
+        const employeeCallCounts = {};
+        
+        users.filter(u => u.role === 'employee').forEach(emp => { employeeCallCounts[emp.name] = 0; });
+        masterLogs.forEach(log => {
+            if (log.Activity === 'Call Log' && employeeCallCounts[log.EmployeeName] !== undefined) {
+                employeeCallCounts[log.EmployeeName]++;
+            }
+        });
+
+        if (mainAdminChart) { mainAdminChart.destroy(); }
+        mainAdminChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(employeeCallCounts),
+                datasets: [{
+                    label: 'Total Client Logs Formed',
+                    data: Object.values(employeeCallCounts),
+                    backgroundColor: '#0056b3',
+                    borderRadius: 5
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+
+    document.getElementById('addEmpForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const uName = document.getElementById('newEmpUsername').value.trim().toLowerCase();
+        if (users.find(u => u.username === uName)) return alert("Username already taken!");
+
+        users.push({
+            username: uName,
+            password: document.getElementById('newEmpDOB').value.trim(),
+            name: document.getElementById('newEmpName').value.trim(),
+            village: document.getElementById('newEmpVillage').value.trim() || "Fatehpur",
+            role: 'employee'
+        });
+        localStorage.setItem('j_users', JSON.stringify(users));
+        alert("New Freelancer Added Successfully!");
+        document.getElementById('addEmpForm').reset();
+        renderAdminDashboard();
+    });
+
+    // Edit Admin Entry
+    function openEditModal(index) {
+        document.getElementById('editLogIndex').value = index;
+        document.getElementById('editRemarks').value = masterLogs[index].Remarks;
+        document.getElementById('editFollowUpDetails').value = masterLogs[index].FollowUpDetails === '-' ? '' : masterLogs[index].FollowUpDetails;
+        document.getElementById('editFollowUpDate').value = masterLogs[index].FollowUpDate === '-' ? '' : masterLogs[index].FollowUpDate;
+        document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+    function saveLogEdits() {
+        const idx = document.getElementById('editLogIndex').value;
+        masterLogs[idx].Remarks = document.getElementById('editRemarks').value.trim();
+        masterLogs[idx].FollowUpDetails = document.getElementById('editFollowUpDetails').value.trim() || "-";
+        masterLogs[idx].FollowUpDate = document.getElementById('editFollowUpDate').value || "-";
+
+        localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        alert("Data successfully updated!");
+        closeModal();
+        renderAdminDashboard();
+    }
+
+    function logout() {
+        loggedInUser = null;
+        closeCheckInModal();
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('mainHeader').classList.add('hidden');
+        document.getElementById('employeeScreen').classList.add('hidden');
+        document.getElementById('adminScreen').classList.add('hidden');
+        document.getElementById('authForm').reset();
+    }
+</script>
+</body>
+</html>
