@@ -66,6 +66,7 @@
         /* Modals */
         .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 100; }
         .modal-content { background: white; padding: 25px; border-radius: 8px; width: 450px; max-width: 90%; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .btn-edit { background: #0056b3; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -244,16 +245,46 @@
     let streamRef = null;
     let capturedSelfieBase64 = null;
 
+    // Google Apps Script Web App URL Configured Here
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJ4WnPKRGpMpO3cxkl81txkcY6en8qPveAY8PPB9pYRntE6BI7-qGG-TeeYGMngEQQ/exec";
+
     let users = JSON.parse(localStorage.getItem('j_users')) || [];
     let masterLogs = JSON.parse(localStorage.getItem('j_master_logs')) || [];
 
     const ADMIN_USERNAME = "admin"; 
     const ADMIN_PASSWORD = "ad@123"; 
 
+    // Hardcoded Testing Employees List so they can log in via different devices
+    const testingEmployees = [
+        { username: "rahul123", password: "15-08-2002", name: "Rahul", role: "employee", village: "Fatehpur" },
+        { username: "amit123", password: "10-05-2001", name: "Amit Sharma", role: "employee", village: "Mandawa" },
+        { username: "sunil123", password: "20-11-2003", name: "Sunil Kumar", role: "employee", village: "Sikar" },
+        { username: "vikas123", password: "01-01-2002", name: "Vikas", role: "employee", village: "Fatehpur" },
+        { username: "pooja123", password: "12-12-2004", name: "Pooja", role: "employee", village: "Sikar" }
+    ];
+
+    testingEmployees.forEach(emp => {
+        if (!users.some(u => u.username === emp.username)) {
+            users.push(emp);
+        }
+    });
+
     // Sync Master Admin Configuration
     users = users.filter(u => u.username !== ADMIN_USERNAME); 
     users.push({ username: ADMIN_USERNAME, password: ADMIN_PASSWORD, name: 'Pawan Kumar (Admin)', role: 'admin', village: 'ALL' });
     localStorage.setItem('j_users', JSON.stringify(users));
+
+    // Function to push data onto central Google Sheet database
+    function sendDataToGoogleSheet(logData) {
+        fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(logData)
+        })
+        .then(() => console.log("Data successfully synced to Google Sheet!"))
+        .catch(err => console.error("Google Sheet Sync failed:", err));
+    }
 
     // Auth Submission Logic
     document.getElementById('authForm').addEventListener('submit', function(e) {
@@ -305,7 +336,7 @@
             if(hour >= 12 && hour < 17) wish = "Good Afternoon";
             if(hour >= 17) wish = "Good Evening";
 
-            greetBox.innerText = `☀️ ${wish}, ${loggedInUser.name}! Aapka attendance checked-in hai. Portal unlocked.`;
+            greetBox.innerText = `☀️ ${wish},${loggedInUser.name}! Aapka attendance checked-in hai. Portal unlocked.`;
             greetBox.classList.remove('hidden');
             lockOverlay.classList.add('hidden');
             unlockedSection.classList.remove('hidden');
@@ -392,6 +423,9 @@
         masterLogs.push(log);
         localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
         
+        // Live cloud synchronization
+        sendDataToGoogleSheet(log);
+        
         // Instant Alert Prompt Popup
         alert(`🎉 Good Morning ${loggedInUser.name}!\nYour Area [${loggedInUser.village.toUpperCase()}] & Selfie verified successfully. Have a great productive day!`);
         
@@ -414,6 +448,10 @@
 
         masterLogs.push(log);
         localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        
+        // Live cloud synchronization
+        sendDataToGoogleSheet(log);
+        
         alert("🌙 Shift Closed Successfully! Good Job today.");
         evaluateEmployeeDashboardState();
     }
@@ -441,6 +479,10 @@
 
         masterLogs.push(log);
         localStorage.setItem('j_master_logs', JSON.stringify(masterLogs));
+        
+        // Live cloud synchronization
+        sendDataToGoogleSheet(log);
+        
         alert("Customer log successfully saved!");
         
         document.getElementById('empCallForm').reset();
